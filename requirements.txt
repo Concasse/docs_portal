@@ -5,5 +5,7 @@ langchain_groq
 langchain_openai
 langchain_aws
 boto3
-
+langchain_community
+pypdf
+faiss-cpu
 -e .
