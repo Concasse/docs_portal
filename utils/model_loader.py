@@ -16,21 +16,27 @@ class ModelLoader:
     """
     A utility class to load models and LLM Models.
     """
+    aws_client = boto3.client(service_name='bedrock-runtime',
+                              aws_access_key_id=os.getenv('AWS_ACCESS_KEY'),
+                              aws_secret_access_key=os.getenv('AWS_SECRET_KEY'),
+                              region_name=os.getenv('AWS_REGION', 'us-east-1'),
+                              config=Config(connect_timeout=120, read_timeout=120, retries={'max_attempts': 0}))
+
     def __init__(self):
         load_dotenv()
         self._validate_env()
         self.config = load_config()
         log.info("Config loaded successfully", config_keys=list(self.config.keys()))
     
-    def aws_client(self):
-        client = boto3.client(
-            service_name='bedrock-runtime',
-            aws_access_key_id=os.getenv('AWS_ACCESS_KEY'),
-            aws_secret_access_key=os.getenv('AWS_SECRET_KEY'),
-            region_name=os.getenv('AWS_REGION', 'us-east-1'),
-            config=Config(connect_timeout=120, read_timeout=120, retries={'max_attempts': 0}))
+    # def aws_client(self):
+    #     client = boto3.client(
+    #         service_name='bedrock-runtime',
+    #         aws_access_key_id=os.getenv('AWS_ACCESS_KEY'),
+    #         aws_secret_access_key=os.getenv('AWS_SECRET_KEY'),
+    #         region_name=os.getenv('AWS_REGION', 'us-east-1'),
+    #         config=Config(connect_timeout=120, read_timeout=120, retries={'max_attempts': 0}))
         
-        return client
+    #     return client
     
     def _validate_env(self):
         """
@@ -79,7 +85,7 @@ class ModelLoader:
         if provider=="aws":
             llm = ChatBedrockConverse(
                 model=model_name,
-                client=self.aws_client(),
+                client=self.aws_client,
                 temperature=temperature,
             )
         
@@ -96,7 +102,7 @@ class ModelLoader:
         try:
             log.info("Loading embedding model...")
             model_name = self.config['embedding_model']['model_name']
-            return BedrockEmbeddings(model_id=model_name, client=self.aws_client())
+            return BedrockEmbeddings(model_id=model_name, client=self.aws_client)
         except Exception as e:
             log.error("Error loading embedding model", error=str(e))
             raise DocumentPortalException("Failed to loading embedding model", sys)
