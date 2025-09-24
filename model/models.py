@@ -10,5 +10,5 @@ class Metadata(BaseModel):
     LastModifiedDate: str
     Publisher: str
     Language: str
-    PageCount: Union[int, str] # Can't be "Not available"
+    PageCount: Union[int, str] # Can be "Not Available"
     SentimentTone: str
