@@ -12,7 +12,6 @@ Analyze this document:
 """)
 
 
-
 # Prompt for document comparison
 document_comparison_prompt = ChatPromptTemplate.from_template("""
 You will be provided with content from two PDFs. Your tasks are as follows:
