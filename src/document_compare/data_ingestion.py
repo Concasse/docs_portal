@@ -15,17 +15,41 @@ class DocumentIngestion:
         Delete existing files at the specified paths.
         """
         try:
-            pass
+            if self.base_dir.exists() and self.base_dir.is_dir():
+                for file in self.base_dir.iterdir():
+                    if file.is_file():
+                        file.unlink()
+                        self.log.info(f"File deleted ", path=str(file))
+                self.log.info("Directory cleaned", directory = str(self.base_dir))
+                
         except Exception as e:
             self.log.error(f"Error deleting existing files: {e}")
             raise DocumentPortalException("An error occured while deleting existing files", sys)
 
-    def save_upload_files(self):
+    def save_upload_files(self, reference_file, actual_file):
         """
         Saves uploaded files to a specific directory.
         """
         try:
-            pass
+            self.delete_existing_files()
+            self.log.info("Existing files deleted successfully")
+
+
+            ref_path = self.base_dir/reference_file.name
+            act_path = self.base_dir/actual_file.name
+
+            if not reference_file.name.endswith('.pdf') or not actual_file.name.endswith('.pdf'):
+                raise ValueError("Uploaded files must be PDFs")
+            
+            with open(ref_path, "wb") as f:
+                f.write(reference_file.getbuffer())
+
+            with open(act_path, "wb") as f:
+                f.write(actual_file.getbuffer())
+
+            self.log.info('Files saved', reference=str(ref_path), actual=str(act_path))
+            return ref_path, act_path
+
         except Exception as e:
             self.log.error(f"Error saving uploaded files: {e}")
             raise DocumentPortalException("An error occured while saving the uploaded files", sys)

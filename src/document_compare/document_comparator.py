@@ -23,24 +23,33 @@ class DocumentComparatorLLM:
         self.log.info("DocumentComparatorLLM initialized with model and parser")
 
 
-    def compare_documents(self):
+    def compare_documents(self, combined_docs: str):
         """
         Compare two documents and returns a structured comparison.
         """
         try:
-            pass
+            inputs = {
+                "combine_docs": combined_docs,
+                "format_instructions": self.parser.get_format_instructions()
+            }
+            self.log.info("Starting document comparison", inputs=inputs)
+            response = self.chain.invoke(inputs)
+            self.log.info("Document comparison completed", response=response)
+            return self._format_response(response)
 
         except Exception as e:
             self.log.error(f"Error in comparing documents: {e}")
             raise DocumentPortalException("An error occured while comparing documents.", sys)
         
 
-    def _format_response(self):
+    def _format_response(self, response_parsed: List[dict]) -> pd.DataFrame:
         """
         Format the response from the LLM into a structured format.
         """
         try:
-            pass
+            df = pd.DataFrame(response_parsed)
+            self.log.info("Response formatted into DataFrame", dataframe=df)
+            return df
 
         except Exception as e:
             self.log.error(f"Error formatting response into Dataframe: {e}")
