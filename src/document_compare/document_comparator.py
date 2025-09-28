@@ -21,7 +21,7 @@ class DocumentComparatorLLM:
         self.prompt = PROMPT_REGISTRY["document_comparison"]
         # self.chain = self.prompt | self.llm | self.parser | self.fixing_parser
         self.chain = self.prompt | self.llm | self.parser
-        self.log.info("DocumentComparatorLLM initialized with model and parser")
+        self.log.info("DocumentComparatorLLM initialized", model=self.llm)
 
 
     def compare_documents(self, combined_docs: str):
