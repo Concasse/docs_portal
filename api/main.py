@@ -93,7 +93,6 @@ async def compare_documents(references: UploadFile = File(...), actual: UploadFi
         raise HTTPException(status_code=500, detail=f"Comparison failed: {e}")
 
 
-
 @app.post("/chat/index")
 async def chat_build_index(
     files: List[UploadFile] = File(...),
