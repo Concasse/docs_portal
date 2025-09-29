@@ -2,8 +2,12 @@ faiss_db:
   collection_name: "document_portal"
 
 embedding_model:
-  provider: "aws"
-  model_name: "amazon.titan-embed-text-v2:0"
+  provider: "google"
+  model_name: "models/text-embedding-004"
+
+# embedding_model:
+#   provider: "aws"
+#   model_name: "amazon.titan-embed-text-v2:0"
 
 retriever:
   top_k: 10
