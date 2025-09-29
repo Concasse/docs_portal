@@ -81,5 +81,5 @@ class ChatIngestor:
     def _split(self):
         pass
 
-    def built_retriever():
+    def build_retriever():
         pass
