@@ -18,6 +18,9 @@ from src.document_analyzer.data_analysis import DocumentAnalyzer
 from src.document_compare.document_comparator import DocumentComparatorLLM
 from src.document_chat.retrieval import ConversationalRAG
 
+UPLOAD_BASE = os.getenv("UPLOAD_BASE", "data")
+FAISS_BASE = os.getenv("FAISS_BASE", "faiss_index")
+
 app = FastAPI(title="Document Portal API", version="0.1")
 
 app.add_middleware(
@@ -57,10 +60,12 @@ def _read_pdf_via_handler(handler: DocHandler, path: str) -> str:
     """
     Helper function to read PDF using DocHandler
     """
-    try:
-        pass
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error reading PDF: {e}")
+
+    if hasattr(handler, "read_pdf"):
+        return handler.read_pdf(path)
+    if hasattr(handler, "read_"):
+        return handler.read_(path)
+    raise RuntimeError("DocHandler has neither read_pdf or read_ method.")
 
 @app.post("/analyze")
 async def analyze_document(file: UploadFile = File(...)) -> Any:
