@@ -59,7 +59,7 @@ body{
   box-shadow:0 1px 0 rgba(255,255,255,.05), 0 8px 32px rgba(0,0,0,.2);
 }
 .brand{display:flex; align-items:center; gap:14px}
-.brand .logo{font-size:28px; filter:drop-shadow(0 2px 4px rgba(99,102,241,.3))}
+.brand .logo{width:32px; height:32px; object-fit:contain; filter:drop-shadow(0 2px 4px rgba(255,107,107,.4));}
 .brand h1{margin:0; font-size:20px; font-weight:700; letter-spacing:-.02em; background:linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 50%, var(--accent-3) 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text}
 
 /* Tabs */
