@@ -20,7 +20,7 @@ from utils.model_loader import ModelLoader
 from logger.custom_logger import CustomLogger
 from exception.custom_exception import DocumentPortalException
 
-from utils.file_io import _session_id, save_uploaded_files
+from utils.file_io import generate_session_id, save_uploaded_files
 from utils.document_ops import load_documents, concat_for_analysis, concat_for_comparison
 
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt"}
@@ -62,6 +62,7 @@ class FAISSManager:
     def _save_meta(self):
         self.meta_path.write_text(json.dumps(self._meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
+
     def add_documents(self, docs: List[Document]):
         if self.vs is None:
             raise RuntimeError("Call load_or_create() before add_documents_idempotent()")
@@ -98,7 +99,8 @@ class FAISSManager:
 
 
 class ChatIngestor:
-    def __init__(self, temp_base: str = "data",
+    def __init__(self, 
+                 temp_base: str = "data",
                  faiss_base: str = "faiss_index",
                  use_session_dirs: bool = True,
                  session_id: Optional[str] = None):
@@ -107,7 +109,7 @@ class ChatIngestor:
             self.model_loader = ModelLoader()
 
             self.use_session = use_session_dirs
-            self.session_id = session_id or _session_id()
+            self.session_id = session_id or generate_session_id()
 
             self.temp_base = Path(temp_base); self.temp_base.mkdir(parents=True, exist_ok=True)
             self.faiss_base = Path(faiss_base); self.faiss_base.mkdir(parents=True, exist_ok=True)
@@ -127,8 +129,8 @@ class ChatIngestor:
 
     def _resolve_dir(self, base: Path):
         if self.use_session:
-            d = base / self.session_id
-            d.mkdir(parents=True, exist_ok=True)
+            d = base / self.session_id  # e.g. "faiss_index/abc123"
+            d.mkdir(parents=True, exist_ok=True) # creates dir if not exists
             return d
         return base
 
@@ -138,7 +140,8 @@ class ChatIngestor:
         self.log.info("Documents split", chunks=len(chunks), chunk_size=chunk_size, chunk_overlap=chunk_overlap)
         return chunks
 
-    def build_retriever(self, uploaded_files: Iterable,
+    def build_retriever(self, 
+                        uploaded_files: Iterable,
                         *,
                         chunk_size: int = 1000,
                         chunk_overlap: int = 200,
@@ -163,12 +166,13 @@ class ChatIngestor:
             added = fm.add_documents(chunks)
             self.log.info("FAISS index updated", added=added, index=str(self.faiss_dir))
 
-            return vs.as_retriever("FAISS index updated", added=added, index=str(self.faiss_dir))
+            return vs.as_retriever(search_type="similarity", search_kwargs={"k": k})
 
         except Exception as e:
             self.log.error("Failed to build retriever", error=str(e))
             raise DocumentPortalException("Failed to build retriever", e) from e
         
+
 
 class DocHandler:
     """
@@ -177,7 +181,7 @@ class DocHandler:
     def __init__(self, data_dir: Optional[str] = None, session_id: Optional[str] = None):
         self.log = CustomLogger().get_logger(__name__)
         self.data_dir = data_dir or os.getenv("DATA_STORAGE_PATH", os.path.join(os.getcwd(), "data", "document_analysis"))
-        self.session_id = session_id or _session_id("session")
+        self.session_id = session_id or generate_session_id("session")
         self.session_path = os.path.join(self.data_dir, self.session_id)
         os.makedirs(self.session_path, exist_ok=True)
         self.log.info("DocHandler initialized", session_id=self.session_id, session_path=self.session_path)
@@ -205,7 +209,8 @@ class DocHandler:
             with fitz.open(pdf_path) as doc:
                 for page_num in range(doc.page_count):
                     page = doc.load_page(page_num)
-                    text_chunks.append(f"\n--- Page {page_num + 1} ---\n{page.get_text()}")  # type: ignore
+                    text_chunks.append(f"\n--- Page {page_num + 1} ---\n{page.get_text()}")
+
             text = "\n".join(text_chunks)
             self.log.info("PDF read successfully", pdf_path=pdf_path, session_id=self.session_id, pages=len(text_chunks))
             return text
@@ -221,7 +226,7 @@ class DocumentComparator:
     def __init__(self, base_dir: str = "data/document_compare", session_id: Optional[str] = None):
         self.log = CustomLogger().get_logger(__name__)
         self.base_dir = Path(base_dir)
-        self.session_id = session_id or _session_id()
+        self.session_id = session_id or generate_session_id()
         self.session_path = self.base_dir / self.session_id
         self.session_path.mkdir(parents=True, exist_ok=True)
         self.log.info("DocumentComparator initialized", session_path=str(self.session_path))
@@ -230,6 +235,7 @@ class DocumentComparator:
         try:
             ref_path = self.session_path / reference_file.name
             act_path = self.session_path / actual_file.name
+
             for fobj, out in ((reference_file, ref_path), (actual_file, act_path)):
                 if not fobj.name.lower().endswith(".pdf"):
                     raise ValueError("Only PDF files are allowed.")
@@ -240,6 +246,7 @@ class DocumentComparator:
                         f.write(fobj.getbuffer())
             self.log.info("Files saved", reference=str(ref_path), actual=str(act_path), session=self.session_id)
             return ref_path, act_path
+
         except Exception as e:
             self.log.error("Error saving PDF files", error=str(e), session=self.session_id)
             raise DocumentPortalException("Error saving files", e) from e
@@ -257,6 +264,7 @@ class DocumentComparator:
                         parts.append(f"\n --- Page {page_num + 1} --- \n{text}")
             self.log.info("PDF read successfully", file=str(pdf_path), pages=len(parts))
             return "\n".join(parts)
+
         except Exception as e:
             self.log.error("Error reading PDF", file=str(pdf_path), error=str(e))
             raise DocumentPortalException("Error reading PDF", e) from e

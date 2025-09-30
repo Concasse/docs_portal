@@ -16,4 +16,6 @@ __pycache__/
 logs/
 note.txt
 *.pdf
+faiss_index/
 archive/
+data/
