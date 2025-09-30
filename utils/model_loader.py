@@ -8,6 +8,7 @@ from langchain_aws import ChatBedrockConverse, BedrockEmbeddings
 from langchain_groq import ChatGroq
 from logger.custom_logger import CustomLogger
 from exception.custom_exception import DocumentPortalException
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 log = CustomLogger().get_logger(__name__)
 
@@ -19,8 +20,8 @@ class ModelLoader:
     aws_client = boto3.client(service_name='bedrock-runtime',
                               aws_access_key_id=os.getenv('AWS_ACCESS_KEY'),
                               aws_secret_access_key=os.getenv('AWS_SECRET_KEY'),
-                              region_name=os.getenv('AWS_REGION', 'us-east-1'),
-                              config=Config(connect_timeout=120, read_timeout=120, retries={'max_attempts': 0}))
+                              region_name=os.getenv('AWS_REGION', 'us-east-1'))
+                                # config=Config(connect_timeout=120, read_timeout=120, retries={'max_attempts': 0})
 
     def __init__(self):
         load_dotenv()
@@ -102,7 +103,8 @@ class ModelLoader:
         try:
             log.info("Loading embedding model...")
             model_name = self.config['embedding_model']['model_name']
-            return BedrockEmbeddings(model_id=model_name, client=self.aws_client)
+            # return BedrockEmbeddings(model_id=model_name, client=self.aws_client)
+            return GoogleGenerativeAIEmbeddings(model=model_name)
         except Exception as e:
             log.error("Error loading embedding model", error=str(e))
             raise DocumentPortalException("Failed to loading embedding model", sys)
