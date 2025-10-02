@@ -19,4 +19,5 @@ docx2txt==0.9
 fastapi==0.118.0
 uvicorn
 python-multipart
+
 -e .

@@ -57,7 +57,7 @@ class ModelLoader:
         """
         Load LLM dynamically based on provider in config
         """
-
+        
         llm_block = self.config['llm']
         log.info("Loading LLM...")
 
@@ -79,22 +79,22 @@ class ModelLoader:
         if provider=="groq":
             llm = ChatGroq(
                 model=model_name,
-                groq_api_key=self.api_keys["GROQ_API_KEY"],
+                api_key=self.api_keys["GROQ_API_KEY"],
                 temperature=temperature,
             )
+            return llm
 
-        if provider=="aws":
+        elif provider=="aws":
             llm = ChatBedrockConverse(
                 model=model_name,
                 client=self.aws_client,
                 temperature=temperature,
             )
+            return llm
         
         else:
             log.error("Unsupported LLM provider", provider=provider)
             raise ValueError(f"Unsupported LLM provider: {provider}")
-        
-        return llm
 
     def load_embedding_model(self):
         """
