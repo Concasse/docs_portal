@@ -19,4 +19,5 @@ note.txt
 faiss_index/
 archive/
 data/
-.claude
+*.claude
+/.claude
