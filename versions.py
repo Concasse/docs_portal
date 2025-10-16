@@ -21,9 +21,11 @@ packages = [
     "docx2txt",
     "boto3",
     "pypdf",
-    "pandas"
+    "pandas",
+    "pylint"
 
 ]
+
 for pkg in packages:
     try:
         version = importlib.metadata.version(pkg)

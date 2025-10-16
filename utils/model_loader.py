@@ -17,27 +17,37 @@ class ModelLoader:
     """
     A utility class to load models and LLM Models.
     """
-    aws_client = boto3.client(service_name='bedrock-runtime',
-                              aws_access_key_id=os.getenv('AWS_ACCESS_KEY'),
-                              aws_secret_access_key=os.getenv('AWS_SECRET_KEY'),
-                              region_name=os.getenv('AWS_REGION', 'us-east-1'))
-                                # config=Config(connect_timeout=120, read_timeout=120, retries={'max_attempts': 0})
 
     def __init__(self):
         load_dotenv()
         self._validate_env()
         self.config = load_config()
         log.info("Config loaded successfully", config_keys=list(self.config.keys()))
-    
-    # def aws_client(self):
-    #     client = boto3.client(
-    #         service_name='bedrock-runtime',
-    #         aws_access_key_id=os.getenv('AWS_ACCESS_KEY'),
-    #         aws_secret_access_key=os.getenv('AWS_SECRET_KEY'),
-    #         region_name=os.getenv('AWS_REGION', 'us-east-1'),
-    #         config=Config(connect_timeout=120, read_timeout=120, retries={'max_attempts': 0}))
-        
-    #     return client
+        self.aws_client = self._build_bedrock_client()
+
+    def _build_bedrock_client(self):
+        region = os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "us-east-1"
+        access_key = os.getenv("AWS_ACCESS_KEY_ID") or os.getenv("AWS_ACCESS_KEY")
+        secret_key = os.getenv("AWS_SECRET_ACCESS_KEY") or os.getenv("AWS_SECRET_KEY")
+
+        # If explicit keys are present, pass them; else let boto3 use its chain
+        if access_key and secret_key:
+            log.info("Using explicit AWS credentials from environment")
+            return boto3.client(
+                service_name="bedrock-runtime",
+                region_name=region,
+                aws_access_key_id=access_key,
+                aws_secret_access_key=secret_key,
+                config=Config(connect_timeout=120, read_timeout=120, retries={"max_attempts": 3}),
+            )
+        else:
+            log.info("Using default AWS credential provider chain (env, profile, role)")
+            # You can also respect AWS_PROFILE automatically with Session()
+            session = boto3.Session(region_name=region)
+            return session.client(
+                service_name="bedrock-runtime",
+                config=Config(connect_timeout=120, read_timeout=120, retries={"max_attempts": 3}),
+            )
     
     def _validate_env(self):
         """
@@ -57,7 +67,7 @@ class ModelLoader:
         """
         Load LLM dynamically based on provider in config
         """
-
+        
         llm_block = self.config['llm']
         log.info("Loading LLM...")
 
@@ -79,22 +89,22 @@ class ModelLoader:
         if provider=="groq":
             llm = ChatGroq(
                 model=model_name,
-                groq_api_key=self.api_keys["GROQ_API_KEY"],
+                api_key=self.api_keys["GROQ_API_KEY"],
                 temperature=temperature,
             )
+            return llm
 
-        if provider=="aws":
+        elif provider=="aws":
             llm = ChatBedrockConverse(
                 model=model_name,
                 client=self.aws_client,
                 temperature=temperature,
             )
+            return llm
         
         else:
             log.error("Unsupported LLM provider", provider=provider)
             raise ValueError(f"Unsupported LLM provider: {provider}")
-        
-        return llm
 
     def load_embedding_model(self):
         """
