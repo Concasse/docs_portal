@@ -21,7 +21,8 @@ packages = [
     "docx2txt",
     "boto3",
     "pypdf",
-    "pandas"
+    "pandas",
+    "pylint"
 
 ]
 
