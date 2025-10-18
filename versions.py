@@ -22,7 +22,8 @@ packages = [
     "boto3",
     "pypdf",
     "pandas",
-    "pylint"
+    "pylint",
+    "python-multipart"
 
 ]
 
