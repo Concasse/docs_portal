@@ -18,13 +18,13 @@ class DocumentComparatorLLM:
         self.llm = self.loader.load_llm()
         self.parser = JsonOutputParser(pydantic_object=SummaryResponse)
         self.fixing_parser = OutputFixingParser.from_llm(parser=self.parser, llm=self.llm)
-        self.prompt = PROMPT_REGISTRY["document_comparison"]
+        self.prompt = PROMPT_REGISTRY[PromptType.DOCUMENT_COMPARISON.value]
         # self.chain = self.prompt | self.llm | self.parser | self.fixing_parser
         self.chain = self.prompt | self.llm | self.parser
         self.log.info("DocumentComparatorLLM initialized", model=self.llm)
 
 
-    def compare_documents(self, combined_docs: str):
+    def compare_documents(self, combined_docs: str) -> pd.DataFrame:
         """
         Compare two documents and returns a structured comparison.
         """
@@ -33,9 +33,9 @@ class DocumentComparatorLLM:
                 "combined_docs": combined_docs,
                 "format_instruction": self.parser.get_format_instructions()
             }
-            self.log.info("Starting document comparison", inputs=inputs)
+            self.log.info("Invoking document comparison LLM chain", inputs=inputs)
             response = self.chain.invoke(inputs)
-            self.log.info("Document comparison completed", response=response)
+            self.log.info("Chain invoked successfully", response_preview=str(response)[:200])
             return self._format_response(response)
 
         except Exception as e:
@@ -49,7 +49,6 @@ class DocumentComparatorLLM:
         """
         try:
             df = pd.DataFrame(response_parsed)
-            self.log.info("Response formatted into DataFrame", dataframe=df)
             return df
 
         except Exception as e:
