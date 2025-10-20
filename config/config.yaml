@@ -21,6 +21,6 @@ llm:
     
   aws:
     provider: "aws"
-    model_name: "us.amazon.nova-pro-v1:0"
+    model_name: "us.anthropic.claude-3-sonnet-20240229-v1:0"
     temperature: 0.0
     max_output_tokens: 2048

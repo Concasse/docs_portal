@@ -14,20 +14,26 @@ Analyze this document:
 
 # Prompt for document comparison
 document_comparison_prompt = ChatPromptTemplate.from_template("""
-You will be provided with content from two PDFs. Your tasks are as follows:
+You are a document comparison assistant. Compare the content from two PDFs and provide page-wise differences.
 
+CRITICAL INSTRUCTIONS:
+1. You must respond with ONLY valid JSON - no extra text, no explanations, no introductions
+2. Your entire response must be a JSON array that matches the required schema
+3. Do NOT include any text like "Here is the JSON output" or any other preamble
+
+Your tasks:
 1. Compare the content in two PDFs
-2. Identify the difference in PDF and note down the page number 
-3. The output you provide must be page wise comparison content 
-4. If any page do not have any change, mention as 'NO CHANGE' 
+2. Identify differences and note the page number
+3. Provide page-wise comparison content
+4. If any page has no change, set "changes" field to "NO CHANGE"
 
 Input documents:
-
 {combined_docs}
 
-Your response should follow this format:
-
+Return ONLY this JSON format:
 {format_instruction}
+
+Remember: Respond with ONLY the JSON array, nothing else.
 """)
 
 

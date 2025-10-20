@@ -72,16 +72,40 @@
         </form>
 
         <div id="cmp-result" class="result-block">
-          <h3>Comparison Result</h3>
-          <div class="table-wrap">
-            <table id="cmp-table">
-              <thead>
-                <tr><th>Page</th><th>Changes</th></tr>
-              </thead>
-              <tbody>
-                <tr><td colspan="2" class="muted center">No data yet.</td></tr>
-              </tbody>
-            </table>
+          <div class="comparison-header">
+            <h3>📊 Comparison Results</h3>
+            <div id="cmp-summary" class="comparison-summary" style="display: none;">
+              <div class="summary-stats">
+                <div class="stat-item">
+                  <span class="stat-label">Total Differences</span>
+                  <span id="total-diffs" class="stat-value">0</span>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-label">Pages Compared</span>
+                  <span id="pages-compared" class="stat-value">0</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="cmp-content" class="comparison-content">
+            <div class="table-wrap enhanced-table">
+              <table id="cmp-table">
+                <thead>
+                  <tr>
+                    <th class="page-col">📄 Page</th>
+                    <th class="changes-col">🔄 Changes</th>
+                    <th class="status-col">✅ Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td colspan="3" class="muted center empty-state">
+                    <div class="empty-icon">📋</div>
+                    <div class="empty-text">Upload both PDFs and click "Compare" to see results</div>
+                  </td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
@@ -406,14 +430,24 @@
     const ref   = document.getElementById("cmp-ref").files[0];
     const act   = document.getElementById("cmp-act").files[0];
     const tbody = document.querySelector("#cmp-table tbody");
+    const summaryDiv = document.getElementById("cmp-summary");
 
     if (!ref || !act) {
-      tbody.innerHTML = `<tr><td colspan="2" class="muted center">Upload both PDFs.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="3" class="muted center empty-state">
+        <div class="empty-icon">⚠️</div>
+        <div class="empty-text">Please upload both PDF files to compare</div>
+      </td></tr>`;
+      summaryDiv.style.display = "none";
       return;
     }
 
     try {
-      tbody.innerHTML = `<tr><td colspan="2" class="center">Comparing…</td></tr>`;
+      // Show loading state
+      tbody.innerHTML = `<tr><td colspan="3" class="center loading-state">
+        <div class="loading-spinner">⚡</div>
+        <div class="loading-text">Comparing documents...</div>
+      </td></tr>`;
+      summaryDiv.style.display = "none";
 
       const fd = new FormData();
       fd.append("reference", ref);
@@ -426,17 +460,166 @@
       }
       const json = await res.json();
       const rows = json.rows || [];
+      const sessionId = json.session_id || "unknown";
+
+      // Update summary
+      document.getElementById("total-diffs").textContent = rows.length;
+      document.getElementById("pages-compared").textContent = rows.length;
+      summaryDiv.style.display = "block";
+
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="2" class="muted center">No differences found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3" class="muted center empty-state">
+          <div class="empty-icon">✅</div>
+          <div class="empty-text">No differences found - documents are identical!</div>
+        </td></tr>`;
         return;
       }
-      tbody.innerHTML = rows.map(r => {
-        const page = r.Page ?? r.page ?? "";
-        const chg  = r.Changes ?? r.changes ?? "";
-        return `<tr><td>${page}</td><td>${chg}</td></tr>`;
+
+      tbody.innerHTML = rows.map((r, index) => {
+        const page = r.Page ?? r.page ?? "Unknown";
+        const changes = r.Changes ?? r.changes ?? "No changes detected";
+
+        // Determine status based on changes content
+        let status = "📝 Modified";
+        let statusClass = "status-modified";
+
+        if (changes.toLowerCase().includes("no") && changes.toLowerCase().includes("change")) {
+          status = "✅ Unchanged";
+          statusClass = "status-unchanged";
+        } else if (changes.toLowerCase().includes("added") || changes.toLowerCase().includes("new")) {
+          status = "➕ Added";
+          statusClass = "status-added";
+        } else if (changes.toLowerCase().includes("removed") || changes.toLowerCase().includes("deleted")) {
+          status = "➖ Removed";
+          statusClass = "status-removed";
+        } else if (changes.toLowerCase().includes("format") || changes.toLowerCase().includes("style")) {
+          status = "🎨 Formatted";
+          statusClass = "status-formatted";
+        }
+
+        // Format changes for better, more explanatory display
+        let enhancedChanges = changes;
+        let statusIcon = status.split(' ')[0]; // Extract emoji from status
+
+        // Enhance common change types with better explanations and side-by-side comparison
+        if (changes.toLowerCase().includes("added new section") || changes.toLowerCase().includes("added new")) {
+          enhancedChanges = `📝 **New Section Added**: This section was introduced in the latest version of the document.\n\n**Reference Document**: *[No content found]*\n**Actual Document**: *New section with updated information*\n\n*Original text: ${changes}*`;
+        } else if (changes.toLowerCase().includes("removed") || changes.toLowerCase().includes("deleted")) {
+          enhancedChanges = `🗑️ **Content Removed**: This content was present in the original document but has been removed from the latest version.\n\n**Reference Document**: *Content that was removed*\n**Actual Document**: *[No content found]*\n\n*Original text: ${changes}*`;
+        } else if (changes.toLowerCase().includes("modified") || changes.toLowerCase().includes("changed")) {
+          // Try to extract specific changes from the text
+          let refContent = "Original content";
+          let actContent = "Updated content";
+
+          // Look for specific change patterns
+          if (changes.includes("->")) {
+            const parts = changes.split("->");
+            if (parts.length >= 2) {
+              refContent = parts[0].trim();
+              actContent = parts[1].trim();
+            }
+          } else if (changes.toLowerCase().includes("changed from")) {
+            const fromMatch = changes.match(/changed from (.+?)(?: to |$)/i);
+            const toMatch = changes.match(/to (.+?)(?:\.|$)/i);
+            if (fromMatch) refContent = fromMatch[1].trim();
+            if (toMatch) actContent = toMatch[1].trim();
+          } else if (changes.toLowerCase().includes("updated")) {
+            const updateMatch = changes.match(/updated (.+?) to (.+?)(?:\.|$)/i);
+            if (updateMatch) {
+              refContent = updateMatch[1].trim();
+              actContent = updateMatch[2].trim();
+            }
+          }
+
+          enhancedChanges = `✏️ **Content Modified**: The content in this section has been updated from the original version.\n\n**Reference Document**: *${refContent}*\n**Actual Document**: *${actContent}*\n\n*Original text: ${changes}*`;
+        } else if (changes.toLowerCase().includes("format") || changes.toLowerCase().includes("style")) {
+          enhancedChanges = `🎨 **Formatting Updated**: The visual layout or formatting of this content has been improved.\n\n**Reference Document**: *Original formatting*\n**Actual Document**: *Updated formatting style*\n\n*Original text: ${changes}*`;
+        } else if (changes.toLowerCase().includes("no change")) {
+          enhancedChanges = `✅ **No Changes**: This page remains identical between both documents.\n\n**Reference Document**: *Content preserved*\n**Actual Document**: *Content preserved*`;
+        } else {
+          // Try to extract comparison details for general changes
+          let refContent = "Original content";
+          let actContent = "Modified content";
+
+          // Look for comparison indicators
+          if (changes.includes("->") || changes.includes("→")) {
+            const separator = changes.includes("->") ? "->" : "→";
+            const parts = changes.split(separator);
+            if (parts.length >= 2) {
+              refContent = parts[0].trim();
+              actContent = parts[1].trim();
+            }
+          }
+
+          enhancedChanges = `📋 **Change Detected**: A difference was found in this section.\n\n**Reference Document**: *${refContent}*\n**Actual Document**: *${actContent}*\n\n*Original text: ${changes}*`;
+        }
+
+        const formattedChanges = enhancedChanges.length > 300
+          ? enhancedChanges.substring(0, 300) + "..."
+          : enhancedChanges;
+
+        // Create structured comparison HTML
+        let htmlChanges = formattedChanges
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/\n\n/g, '</p><p>')
+          .replace(/\n/g, '<br>');
+
+        // Format the comparison sections properly
+        if (enhancedChanges.includes('**Reference Document**:') && enhancedChanges.includes('**Actual Document**:')) {
+          // Create structured comparison display
+          const parts = enhancedChanges.split('**Reference Document**:');
+          if (parts.length > 1) {
+            const refAndActual = parts[1];
+            const refParts = refAndActual.split('**Actual Document**:');
+
+            if (refParts.length > 1) {
+              const refContent = refParts[0].trim().replace(/\*(.*?)\*/g, '$1').split('*Original text:*')[0].trim();
+              const actualAndRest = refParts[1];
+              const actualContent = actualAndRest.replace(/\*(.*?)\*/g, '$1').split('*Original text:*')[0].trim();
+              const originalText = actualAndRest.includes('*Original text:*')
+                ? actualAndRest.split('*Original text:*')[1].trim()
+                : '';
+
+              htmlChanges = `
+                <p><strong>${status.split(' ')[1]} ${status.split(' ').slice(2).join(' ')}</strong></p>
+                <div class="comparison-section">
+                  <div class="comparison-item">
+                    <div class="comparison-label">Reference</div>
+                    <div class="comparison-content reference-content">${refContent}</div>
+                  </div>
+                  <div class="comparison-item">
+                    <div class="comparison-label">Actual</div>
+                    <div class="comparison-content actual-content">${actualContent}</div>
+                  </div>
+                </div>
+                ${originalText ? `<p class="original-text">Original text: ${originalText}</p>` : ''}
+              `;
+            }
+          }
+        } else {
+          // Fallback to simple formatting
+          htmlChanges = htmlChanges
+            .replace(/\*(.*?)\*/g, '<span class="original-text">$1</span>');
+        }
+
+        return `<tr class="comparison-row ${statusClass}">
+          <td class="page-cell">
+            <div class="page-number">📄 ${page}</div>
+          </td>
+          <td class="changes-cell">
+            <div class="changes-text">${htmlChanges}</div>
+          </td>
+          <td class="status-cell">
+            <span class="status-badge ${statusClass}">${status}</span>
+          </td>
+        </tr>`;
       }).join("");
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="2" class="muted center">Error: ${e.message || e}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="3" class="muted center empty-state error-state">
+        <div class="empty-icon">❌</div>
+        <div class="empty-text">Error: ${e.message || e}</div>
+      </td></tr>`;
+      summaryDiv.style.display = "none";
     }
   });
 
