@@ -7,6 +7,8 @@ from model.models import *
 from langchain_core.output_parsers import JsonOutputParser
 from langchain.output_parsers import OutputFixingParser
 from prompt.prompt_library import PROMPT_REGISTRY
+from utils.output_format import beautify_paper_metadata
+from langchain_core.runnables import RunnableLambda
 
 
 class DocumentAnalyzer:
@@ -46,9 +48,10 @@ class DocumentAnalyzer:
             })
 
             self.log.info("Metadata extraction succesful", keys=list(response.keys()))
+            formatted_output = beautify_paper_metadata(response)
+            response["formatted_output"] = formatted_output
             return response
         
-
         except Exception as e:
             self.log.error("Metadata analysis failed", error=str(e))
             raise DocumentPortalException("Metadata extraction failed") from e

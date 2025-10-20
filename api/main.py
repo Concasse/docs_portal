@@ -1,10 +1,11 @@
 import os
 from typing import List, Optional, Any, Dict
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
-from fastapi.responses import JSONResponse, HTMLResponse
+from fastapi.responses import JSONResponse, HTMLResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+
 from pathlib import Path
 
 from src.document_ingestion.data_ingestion import (
@@ -59,7 +60,8 @@ async def analyze_document(file: UploadFile = File(...)) -> Any:
         text = read_pdf_via_handler(dh, saved_path)
         analyzer = DocumentAnalyzer()
         result = analyzer.analyze_document(text)
-        return JSONResponse(content=result)
+        # return JSONResponse(content=result)
+        return JSONResponse(content={"formatted_output": result["formatted_output"]})
     except HTTPException:
         raise    
     except Exception as e:

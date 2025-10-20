@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="/static/style.css?v=2" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 </head>
 <body>
   <header class="app-header">
@@ -40,8 +41,13 @@
           </div>
         </form>
         <div id="an-result" class="result-block">
-          <h3>Result</h3>
-          <pre class="code" id="an-json">Waiting for analysis…</pre>
+          <h3>📊 Analysis Result</h3>
+          <div class="markdown-content" id="an-json">
+            <div style="text-align: center; color: var(--muted); padding: 40px;">
+              <div style="font-size: 48px; margin-bottom: 16px;">📄</div>
+              <div>Upload a PDF and click "Run Analysis" to see results</div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -171,6 +177,67 @@
   // Base URL for API
   const API_BASE = "";
 
+  // Function to enhance markdown display after parsing
+  function enhanceMarkdownDisplay(element) {
+    // Find and improve specific markdown elements
+
+    // Improve the first paragraph (metadata section)
+    const firstP = element.querySelector('p');
+    if (firstP && firstP.innerHTML.includes('<strong>')) {
+      firstP.classList.add('metadata-section');
+
+      // Make strong tags into label-value pairs
+      firstP.innerHTML = firstP.innerHTML.replace(
+        /<strong>([^<]+)<\/strong>\s*([^<\n]+)(?:\s*<br>|\s*\n|$)/g,
+        '<div class="metadata-item"><span class="metadata-label">$1</span><span class="metadata-value">$2</span></div>'
+      );
+    }
+
+    // Add special styling to the first h1 (title)
+    const firstH1 = element.querySelector('h1');
+    if (firstH1) {
+      firstH1.classList.add('main-title');
+    }
+
+    // Improve h2 sections
+    element.querySelectorAll('h2').forEach(h2 => {
+      h2.classList.add('section-header');
+    });
+
+    // Improve h3 sections
+    element.querySelectorAll('h3').forEach(h3 => {
+      h3.classList.add('subsection-header');
+    });
+
+    // Improve lists
+    element.querySelectorAll('ul').forEach(ul => {
+      ul.classList.add('enhanced-list');
+    });
+
+    // Improve blockquotes
+    element.querySelectorAll('blockquote').forEach(bq => {
+      bq.classList.add('enhanced-blockquote');
+
+      // Find the paragraph inside and add "Abstract Summary" label if needed
+      const p = bq.querySelector('p');
+      if (p && bq.previousElementSibling && bq.previousElementSibling.textContent.includes('Abstract Summary')) {
+        p.classList.add('abstract-content');
+      }
+    });
+
+    // Find the overview paragraph (first p after metadata that's not in blockquote)
+    const paragraphs = Array.from(element.querySelectorAll('p:not(.metadata-section)'));
+    const overview = paragraphs.find(p =>
+      !p.closest('blockquote') &&
+      p.textContent.trim().length > 20 &&
+      !p.textContent.includes('Keywords:') &&
+      !p.textContent.includes('Abstract Summary:')
+    );
+    if (overview) {
+      overview.classList.add('overview-paragraph');
+    }
+  }
+
   // Tab switching
   const tabs = document.querySelectorAll(".tab-btn");
   const panels = document.querySelectorAll(".tab-panel");
@@ -190,7 +257,15 @@
     if (!file) { out.textContent = "Please upload a PDF."; return; }
 
     try {
-      out.textContent = "Running analysis…";
+      // Show loading state
+      out.innerHTML = `
+        <div style="text-align: center; color: var(--text-secondary); padding: 40px;">
+          <div style="font-size: 32px; margin-bottom: 16px; animation: pulse 2s infinite;">⚡</div>
+          <div>Analyzing document...</div>
+          <div style="font-size: 14px; margin-top: 8px; color: var(--muted);">This may take a few moments</div>
+        </div>
+      `;
+
       const fd = new FormData();
       fd.append("file", file);
 
@@ -200,9 +275,129 @@
         throw new Error(err.detail || `HTTP ${res.status}`);
       }
       const json = await res.json();
-      out.textContent = JSON.stringify(json, null, 2);
+      if (json.formatted_output) {
+        // Enhanced markdown processing
+        let markdown = json.formatted_output;
+
+        // Check if marked is loaded
+        if (typeof marked === 'undefined') {
+          console.error('Marked.js library not loaded');
+          // Fallback: simple markdown to HTML conversion - specifically for our format
+          let lines = markdown.split('\n');
+          let html = '';
+          let inMetadataSection = false;
+          let inListSection = false;
+          let currentListItems = [];
+
+          for (let i = 0; i < lines.length; i++) {
+            let line = lines[i].trim();
+
+            // Main title (## 📘 Title)
+            if (line.startsWith('## 📘')) {
+              if (currentListItems.length > 0) {
+                html += '<ul class="enhanced-list">' + currentListItems.join('') + '</ul>';
+                currentListItems = [];
+              }
+              html += `<h1 class="main-title">${line.substring(3)}</h1>\n`;
+              inMetadataSection = true;
+            }
+            // Metadata lines (**Label:** Value)
+            else if (line.match(/^\*\*[^*]+\*\*:/)) {
+              if (inMetadataSection && html.includes('metadata-section') === false) {
+                html += '<div class="metadata-section">';
+              }
+              let match = line.match(/^\*\*([^*]+)\*\*:\s*(.+)$/);
+              if (match) {
+                html += `<div class="metadata-item"><span class="metadata-label">${match[1]}</span><span class="metadata-value">${match[2]}</span></div>\n`;
+              }
+            }
+            // Horizontal rule
+            else if (line === '---') {
+              if (inMetadataSection) {
+                html += '</div>';
+                inMetadataSection = false;
+              }
+              html += '<hr>\n';
+            }
+            // Section headers (### Title)
+            else if (line.startsWith('### ')) {
+              if (currentListItems.length > 0) {
+                html += '<ul class="enhanced-list">' + currentListItems.join('') + '</ul>';
+                currentListItems = [];
+              }
+              html += `<h3 class="subsection-header">${line.substring(4)}</h3>\n`;
+            }
+            // List items
+            else if (line.startsWith('- ')) {
+              if (line.includes('**Keywords:**')) {
+                // Handle keywords with code formatting
+                let processedLine = line.replace(/\*\*Keywords:\*\s*`([^`]+)`/, '**Keywords:** <code>$1</code>');
+                currentListItems.push(`<li>${processedLine.substring(2)}</li>\n`);
+              } else {
+                currentListItems.push(`<li>${line.substring(2)}</li>\n`);
+              }
+            }
+            // Abstract (starts with >)
+            else if (line.startsWith('> ')) {
+              if (currentListItems.length > 0) {
+                html += '<ul class="enhanced-list">' + currentListItems.join('') + '</ul>';
+                currentListItems = [];
+              }
+              html += `<blockquote><p>${line.substring(2)}</p></blockquote>\n`;
+            }
+            // Empty lines or whitespace
+            else if (line === '') {
+              // Just skip empty lines in processing
+              continue;
+            }
+            // Regular paragraph text
+            else if (line && !line.startsWith('##') && !line.includes('**')) {
+              if (currentListItems.length > 0) {
+                html += '<ul class="enhanced-list">' + currentListItems.join('') + '</ul>';
+                currentListItems = [];
+              }
+              html += `<p class="overview-paragraph">${line}</p>\n`;
+            }
+          }
+
+          // Close any remaining list
+          if (currentListItems.length > 0) {
+            html += '<ul class="enhanced-list">' + currentListItems.join('') + '</ul>';
+          }
+
+          // Close metadata section if still open
+          if (inMetadataSection) {
+            html += '</div>';
+          }
+
+          out.innerHTML = html;
+        } else {
+          // Configure marked options for better rendering
+          marked.setOptions({
+            breaks: true, // Convert line breaks to <br>
+            gfm: true, // GitHub Flavored Markdown
+            sanitize: false, // Allow HTML
+            smartLists: true,
+            smartypants: true
+          });
+
+          // Convert markdown to HTML for beautiful display
+          out.innerHTML = marked.parse(markdown);
+        }
+
+        // Post-process for better styling
+        enhanceMarkdownDisplay(out);
+      } else {
+        out.innerHTML = `<div style="color: var(--error); padding: 20px;">No formatted output received. Raw response:</div><pre style="background: rgba(0,0,0,.2); padding: 16px; border-radius: 8px; overflow: auto;">${JSON.stringify(json, null, 2)}</pre>`;
+      }
     } catch (e) {
-      out.textContent = "Error: " + (e.message || e);
+      out.innerHTML = `
+        <div style="text-align: center; color: var(--error); padding: 40px;">
+          <div style="font-size: 32px; margin-bottom: 16px;">❌</div>
+          <div style="font-weight: 600;">Analysis Failed</div>
+          <div style="font-size: 14px; margin-top: 8px; color: var(--muted);">${e.message || e}</div>
+        </div>
+      `;
     }
   });
 
