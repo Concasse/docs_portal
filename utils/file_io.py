@@ -1,26 +1,48 @@
+"""File I/O utility module.
+
+Provides file saving, session ID generation, and supported extension constants.
+"""
+
 from __future__ import annotations
+
 import re
 import uuid
-from pathlib import Path
 from datetime import datetime
-from zoneinfo import ZoneInfo
+from pathlib import Path
 from typing import Iterable, List
-from logger.custom_logger import CustomLogger
+from zoneinfo import ZoneInfo
+
 from exception.custom_exception import DocumentPortalException
 
-log = CustomLogger().get_logger(__name__)
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt"}
 
 
-# ----------------------------- #
-# Helpers (file I/O + loading)  #
-# ----------------------------- #
 def generate_session_id(prefix: str = "session") -> str:
+    """Generate a unique session ID with timestamp and UUID suffix.
+
+    Args:
+        prefix: String prefix for the session ID.
+
+    Returns:
+        A unique session identifier string.
+    """
     gmt = ZoneInfo("Asia/Jakarta")
     return f"{prefix}_{datetime.now(gmt).strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}"
 
+
 def save_uploaded_files(uploaded_files: Iterable, target_dir: Path) -> List[Path]:
-    """Save uploaded files (Streamlit-like) and return local paths."""
+    """Save uploaded files to a target directory and return local paths.
+
+    Args:
+        uploaded_files: Iterable of file-like objects with .name and .read()/.getbuffer().
+        target_dir: Directory to save files into.
+
+    Returns:
+        List of paths to saved files.
+
+    Raises:
+        DocumentPortalException: If file saving fails.
+    """
     try:
         target_dir.mkdir(parents=True, exist_ok=True)
         saved: List[Path] = []
@@ -28,22 +50,16 @@ def save_uploaded_files(uploaded_files: Iterable, target_dir: Path) -> List[Path
             name = getattr(uf, "name", "file")
             ext = Path(name).suffix.lower()
             if ext not in SUPPORTED_EXTENSIONS:
-                log.warning("Unsupported file skipped", filename=name)
                 continue
 
-            # Clean file name (only alphanum, dash, underscore)
-            safe_name = re.sub(r'[^a-zA-Z0-9_\-]', '_', Path(name).stem).lower()
-            fname = f"{safe_name}_{uuid.uuid4().hex[:6]}{ext}"
             fname = f"{uuid.uuid4().hex[:8]}{ext}"
             out = target_dir / fname
             with open(out, "wb") as f:
                 if hasattr(uf, "read"):
                     f.write(uf.read())
                 else:
-                    f.write(uf.getbuffer())  # fallback
+                    f.write(uf.getbuffer())
             saved.append(out)
-            log.info("File saved for ingestion", uploaded=name, saved_as=str(out))
         return saved
     except Exception as e:
-        log.error("Failed to save uploaded files", error=str(e), dir=str(target_dir))
-        raise DocumentPortalException("Failed to save uploaded files", e) from e
+        raise DocumentPortalException("Failed to save uploaded files", cause=e) from e

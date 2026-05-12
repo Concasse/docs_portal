@@ -1,7 +1,38 @@
 [project]
 name = "docs-portal"
-version = "0.1.0"
-description = "Add your description here"
+version = "0.2.0"
+description = "Document portal for analysis, comparison, and RAG-based chat over uploaded documents"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"notebook/*" = ["E", "F", "I", "UP"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+strict = true
+packages = ["src", "api", "utils"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "notebook.*"]
+allow_untyped_defs = true
+
+[tool.hypothesis]
+max_examples = 100

@@ -1,135 +1,131 @@
-import os
-import boto3
-import sys
-from dotenv import load_dotenv
-from utils.config_loader import load_config
-from botocore.client import Config
-from langchain_aws import ChatBedrockConverse, BedrockEmbeddings
-from langchain_groq import ChatGroq
-from logger.custom_logger import CustomLogger
-from exception.custom_exception import DocumentPortalException
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
+"""Model loader utility for LLM and embedding model initialization.
 
-log = CustomLogger().get_logger(__name__)
+Accepts configuration and logger via constructor parameters (dependency injection)
+rather than loading them internally.
+"""
+
+import os
+from typing import Any
+
+import boto3
+from botocore.client import Config
+from langchain_aws import ChatBedrockConverse
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_groq import ChatGroq
+
+from exception.custom_exception import DocumentPortalException
 
 
 class ModelLoader:
-    """
-    A utility class to load models and LLM Models.
+    """Loads LLM and embedding models based on application configuration.
+
+    Args:
+        config: Application configuration dictionary (from config_loader).
+        logger: Optional structlog logger instance. If None, logging is skipped.
     """
 
-    def __init__(self):
-        load_dotenv()
-        self._validate_env()
-        self.config = load_config()
-        log.info("Config loaded successfully", config_keys=list(self.config.keys()))
+    def __init__(self, config: dict[str, Any], logger: Any = None):
+        self.config = config
+        self.log = logger
         self.aws_client = self._build_bedrock_client()
 
-    def _build_bedrock_client(self):
+    def _log_info(self, msg: str, **kwargs: Any) -> None:
+        if self.log:
+            self.log.info(msg, **kwargs)
+
+    def _log_error(self, msg: str, **kwargs: Any) -> None:
+        if self.log:
+            self.log.error(msg, **kwargs)
+
+    def _build_bedrock_client(self) -> Any:
+        """Build AWS Bedrock runtime client using environment credentials.
+
+        Returns:
+            A boto3 bedrock-runtime client.
+        """
         region = os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "us-east-1"
         access_key = os.getenv("AWS_ACCESS_KEY_ID") or os.getenv("AWS_ACCESS_KEY")
         secret_key = os.getenv("AWS_SECRET_ACCESS_KEY") or os.getenv("AWS_SECRET_KEY")
 
-        # If explicit keys are present, pass them; else let boto3 use its chain
+        boto_config = Config(connect_timeout=120, read_timeout=120, retries={"max_attempts": 3})
+
         if access_key and secret_key:
-            log.info("Using explicit AWS credentials from environment")
+            self._log_info("Using explicit AWS credentials from environment")
             return boto3.client(
                 service_name="bedrock-runtime",
                 region_name=region,
                 aws_access_key_id=access_key,
                 aws_secret_access_key=secret_key,
-                config=Config(connect_timeout=120, read_timeout=120, retries={"max_attempts": 3}),
+                config=boto_config,
             )
         else:
-            log.info("Using default AWS credential provider chain (env, profile, role)")
-            # You can also respect AWS_PROFILE automatically with Session()
+            self._log_info("Using default AWS credential provider chain")
             session = boto3.Session(region_name=region)
             return session.client(
                 service_name="bedrock-runtime",
-                config=Config(connect_timeout=120, read_timeout=120, retries={"max_attempts": 3}),
+                config=boto_config,
             )
-    
-    def _validate_env(self):
-        """
-        Validate necessary environment variables.
-        Ensure API keys exist.
-        """
-        required_vars = ["GROQ_API_KEY"]
-        self.api_keys = {key: os.getenv(key) for key in required_vars}
-        missing = [k for k, v in self.api_keys.items() if not v]
 
-        if missing:
-            log.error("Missing environment variables", missing_vars=missing)
-            raise DocumentPortalException("Missing environment variables", sys)
-        log.info("Environment variables validated", available_keys=[k for k in self.api_keys if self.api_keys[k]])
+    def load_llm(self) -> Any:
+        """Load LLM dynamically based on provider in config.
 
-    def load_llm(self):
-        """
-        Load LLM dynamically based on provider in config
-        """
-        
-        llm_block = self.config['llm']
-        log.info("Loading LLM...")
+        Returns:
+            A LangChain chat model instance (ChatGroq or ChatBedrockConverse).
 
-        provider_key = os.getenv("LLM_PROVIDER", "aws") #default groq
+        Raises:
+            ValueError: If the provider is not found in config or is unsupported.
+        """
+        llm_block = self.config["llm"]
+        provider_key = os.getenv("LLM_PROVIDER", "aws")
 
         if provider_key not in llm_block:
-            log.error("Provider not found in config", provider=provider_key)
+            self._log_error("Provider not found in config", provider=provider_key)
             raise ValueError(f"Provider '{provider_key}' not found in config")
-        
+
         llm_config = llm_block[provider_key]
         provider = llm_config.get("provider")
         model_name = llm_config.get("model_name")
         temperature = llm_config.get("temperature", 0.0)
         max_tokens = llm_config.get("max_output_tokens", 2048)
 
-        log.info("Loading LLM", provider=provider, model_name=model_name,
-                 temperature=temperature, max_tokens=max_tokens)
-        
-        if provider=="groq":
-            llm = ChatGroq(
+        self._log_info(
+            "Loading LLM",
+            provider=provider,
+            model_name=model_name,
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+
+        if provider == "groq":
+            api_key = os.getenv("GROQ_API_KEY")
+            return ChatGroq(
                 model=model_name,
-                api_key=self.api_keys["GROQ_API_KEY"],
+                api_key=api_key,
                 temperature=temperature,
             )
-            return llm
-
-        elif provider=="aws":
-            llm = ChatBedrockConverse(
+        elif provider == "aws":
+            return ChatBedrockConverse(
                 model=model_name,
                 client=self.aws_client,
                 temperature=temperature,
             )
-            return llm
-        
         else:
-            log.error("Unsupported LLM provider", provider=provider)
+            self._log_error("Unsupported LLM provider", provider=provider)
             raise ValueError(f"Unsupported LLM provider: {provider}")
 
-    def load_embedding_model(self):
-        """
-        Load and return embedding model.
+    def load_embedding_model(self) -> Any:
+        """Load and return the embedding model from config.
+
+        Returns:
+            A LangChain embeddings model instance.
+
+        Raises:
+            DocumentPortalException: If the embedding model fails to load.
         """
         try:
-            log.info("Loading embedding model...")
-            model_name = self.config['embedding_model']['model_name']
-            # return BedrockEmbeddings(model_id=model_name, client=self.aws_client)
+            model_name = self.config["embedding_model"]["model_name"]
+            self._log_info("Loading embedding model", model_name=model_name)
             return GoogleGenerativeAIEmbeddings(model=model_name)
         except Exception as e:
-            log.error("Error loading embedding model", error=str(e))
-            raise DocumentPortalException("Failed to loading embedding model", sys)
-
-if __name__ == "__main__":
-    loader = ModelLoader()
-
-    # Test embedding model loading
-    embedding_model = loader.load_embedding_model()
-    print(f"Embedding model loaded: {embedding_model}")
-
-    # Test LLM loading
-    llm = loader.load_llm()
-    print(f"LLM loaded: {llm}")
-
-    # Test the Modelloader
-    response = llm.invoke("Hello, how are you?")
-    print(f"LLM response: {response}")
+            self._log_error("Error loading embedding model", error=str(e))
+            raise DocumentPortalException("Failed to load embedding model", cause=e) from e

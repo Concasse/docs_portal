@@ -1,4 +1,5 @@
 import importlib.metadata
+
 packages = [
     "langchain",
     "python-dotenv",
@@ -22,9 +23,7 @@ packages = [
     "boto3",
     "pypdf",
     "pandas",
-    "pylint",
-    "python-multipart"
-
+    "python-multipart",
 ]
 
 for pkg in packages:
