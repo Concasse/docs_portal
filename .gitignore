@@ -19,3 +19,5 @@ note.txt
 faiss_index/
 archive/
 data/
+.kiro/
+.github/
